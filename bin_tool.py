@@ -73,9 +73,7 @@ def analyze_bin(path: str, min_string_length: int = 4) -> dict:
     structure_tree = _build_structure_tree(firmware_type, partitions)
 
     return {
-        "file_info": file_info,
-        "hashes": hashes,
-        "firmware_type": firmware_type,
+        "file_info": {**file_info, **hashes, **firmware_type},
         "partitions": partitions,
         "entropy": entropy,
         "strings": strings,
@@ -160,24 +158,30 @@ def detect_firmware_type(data: bytes) -> dict:
 def cmd_analyze(args: argparse.Namespace) -> dict | None:
     """Handle the 'analyze' subcommand.
 
-    Prints JSON to stdout or writes to a file if --output is given.
+    Prints JSON to stdout or writes to a file if --out is given.
+    Errors go to stderr and trigger sys.exit(1).
 
     Returns
     -------
     dict | None
         The analysis dict if written to stdout, None if written to file.
     """
-    path = args.file
+    path = args.path
     if not os.path.isfile(path):
         result = {"error": f"File not found: {path}"}
-        print(json.dumps(result, indent=2))
-        return result
+        print(json.dumps(result, indent=2), file=sys.stderr)
+        sys.exit(1)
 
-    result = analyze_bin(path, min_string_length=args.min_string)
+    try:
+        result = analyze_bin(path, min_string_length=args.min_string_length)
+    except Exception as e:
+        result = {"error": str(e)}
+        print(json.dumps(result, indent=2), file=sys.stderr)
+        sys.exit(1)
 
-    if args.output:
-        Path(args.output).write_text(json.dumps(result, indent=2))
-        print(f"Analysis written to {args.output}", file=sys.stderr)
+    if args.out:
+        Path(args.out).write_text(json.dumps(result, indent=2))
+        print(f"Analysis written to {args.out}", file=sys.stderr)
         return None
     else:
         print(json.dumps(result, indent=2))
@@ -195,8 +199,8 @@ def cmd_hexdump(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     data = Path(path).read_bytes()
-    offset = args.offset or 0
-    length = args.length or len(data)
+    offset = int(args.offset, 0)
+    length = int(args.length, 0)
 
     # Clamp length to available data
     length = min(length, len(data) - offset)
@@ -216,7 +220,7 @@ def cmd_hexdump(args: argparse.Namespace) -> None:
 def cmd_strings(args: argparse.Namespace) -> None:
     """Handle the 'strings' subcommand.
 
-    Extracts and prints printable strings from the file.
+    Extracts and prints JSON output of printable strings from the file.
     """
     path = args.file
     if not os.path.isfile(path):
@@ -233,11 +237,7 @@ def cmd_strings(args: argparse.Namespace) -> None:
     if not strings:
         strings = _fallback_extract_strings(data, min_length)
 
-    for s in strings:
-        if isinstance(s, dict):
-            print(f"{s.get('offset', '?'):08x}  {s.get('string', '')}")
-        else:
-            print(s)
+    print(json.dumps(strings, indent=2))
 
 
 # ---------------------------------------------------------------------------
@@ -321,13 +321,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # analyze
     p_analyze = sub.add_parser("analyze", help="Analyze a firmware binary")
-    p_analyze.add_argument("file", help="Path to the .bin file")
+    p_analyze.add_argument("path", help="Path to the .bin file")
     p_analyze.add_argument(
-        "--output", "-o",
+        "--out",
         help="Write JSON output to this file instead of stdout",
     )
     p_analyze.add_argument(
-        "--min-string",
+        "--min-string-length",
         type=int,
         default=4,
         help="Minimum string length for extraction (default: 4)",
@@ -336,18 +336,8 @@ def _build_parser() -> argparse.ArgumentParser:
     # hexdump
     p_hex = sub.add_parser("hexdump", help="Display a formatted hex dump")
     p_hex.add_argument("file", help="Path to the binary file")
-    p_hex.add_argument(
-        "--offset",
-        type=lambda x: int(x, 0),
-        default=0,
-        help="Start offset (hex or decimal, default: 0)",
-    )
-    p_hex.add_argument(
-        "--length",
-        type=lambda x: int(x, 0),
-        default=None,
-        help="Number of bytes to dump (default: all)",
-    )
+    p_hex.add_argument("offset", help="Start offset (decimal or 0x hex)")
+    p_hex.add_argument("length", help="Number of bytes to dump")
 
     # strings
     p_str = sub.add_parser("strings", help="Extract printable strings")

@@ -78,11 +78,17 @@ class TestSubcommands(unittest.TestCase):
 class TestCmdAnalyze(unittest.TestCase):
     """Test cmd_analyze with various inputs."""
 
-    def test_nonexistent_file_returns_error(self):
-        """cmd_analyze with a non-existent file should return an error dict."""
+    def test_nonexistent_file_exits_with_error(self):
+        """cmd_analyze with a non-existent file should exit(1) and print error to stderr."""
         from bin_tool import cmd_analyze
-        args = type("Args", (), {"file": "/no/such/file.bin", "output": None, "min_string": 4})()
-        result = cmd_analyze(args)
+        args = type("Args", (), {"path": "/no/such/file.bin", "out": None, "min_string_length": 4})()
+        captured_stderr = io.StringIO()
+        with patch("sys.stderr", captured_stderr):
+            with self.assertRaises(SystemExit) as cm:
+                cmd_analyze(args)
+        self.assertEqual(cm.exception.code, 1)
+        # Error JSON should be on stderr
+        result = json.loads(captured_stderr.getvalue())
         self.assertIn("error", result)
 
     def test_analyze_returns_valid_structure(self):
@@ -93,26 +99,33 @@ class TestCmdAnalyze(unittest.TestCase):
             f.write(b"\xFF" * 64 + b"Hello World Test String")
             tmp_path = f.name
         try:
-            args = type("Args", (), {"file": tmp_path, "output": None, "min_string": 4})()
+            args = type("Args", (), {"path": tmp_path, "out": None, "min_string_length": 4})()
             result = cmd_analyze(args)
             # Should not have an error key
             self.assertNotIn("error", result)
-            # Should have the expected top-level keys
+            # Should have exactly 5 top-level keys (hashes and firmware_type merged into file_info)
             self.assertIn("file_info", result)
-            self.assertIn("hashes", result)
-            self.assertIn("firmware_type", result)
+            self.assertIn("partitions", result)
+            self.assertIn("entropy", result)
+            self.assertIn("strings", result)
+            self.assertIn("structure_tree", result)
+            self.assertEqual(len(result), 5)
+            # file_info should now contain hashes and firmware_type data
+            self.assertIn("sha256", result["file_info"])
+            self.assertIn("md5", result["file_info"])
+            self.assertIn("detected_type", result["file_info"])
         finally:
             os.unlink(tmp_path)
 
     def test_analyze_output_to_file(self):
-        """cmd_analyze with --output should write JSON to a file."""
+        """cmd_analyze with --out should write JSON to a file."""
         from bin_tool import cmd_analyze
         with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
             f.write(b"\x55\xAA" * 32)
             tmp_bin = f.name
         tmp_out = tmp_bin + ".out.json"
         try:
-            args = type("Args", (), {"file": tmp_bin, "output": tmp_out, "min_string": 4})()
+            args = type("Args", (), {"path": tmp_bin, "out": tmp_out, "min_string_length": 4})()
             captured = io.StringIO()
             with patch("sys.stdout", captured):
                 result = cmd_analyze(args)
@@ -198,7 +211,7 @@ class TestHexdump(unittest.TestCase):
             f.write(bytes(range(256)))
             tmp_path = f.name
         try:
-            args = type("Args", (), {"file": tmp_path, "length": 32, "offset": 0})()
+            args = type("Args", (), {"file": tmp_path, "offset": "0", "length": "32"})()
             captured = io.StringIO()
             with patch("sys.stdout", captured):
                 cmd_hexdump(args)
