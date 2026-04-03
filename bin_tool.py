@@ -5,9 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
-import struct
 import sys
 from pathlib import Path
 
@@ -195,7 +193,7 @@ def cmd_hexdump(args: argparse.Namespace) -> None:
     """
     path = args.file
     if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
+        print(json.dumps({"error": f"File not found: {path}"}), file=sys.stderr)
         sys.exit(1)
 
     data = Path(path).read_bytes()
@@ -225,7 +223,7 @@ def cmd_strings(args: argparse.Namespace) -> None:
     """
     path = args.file
     if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
+        print(json.dumps({"error": f"File not found: {path}"}), file=sys.stderr)
         sys.exit(1)
 
     data = Path(path).read_bytes()

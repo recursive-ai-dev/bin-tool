@@ -69,7 +69,7 @@ def hex_dump(path: str, offset: int, length: int) -> str:
 
 
 @mcp.tool()
-def extract_strings(path: str, min_length: int = 4, offset: int = None, length: int = None) -> str:
+def extract_strings(path: str, min_length: int = 4, offset: int | None = None, length: int | None = None) -> str:
     """Extract printable ASCII strings from a binary file.
 
     Args:
