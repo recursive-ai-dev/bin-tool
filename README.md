@@ -1,55 +1,70 @@
 # bin-tool
 
-Analyze and parse binary firmware files (.bin) for LLM consumption.
+Analyze and parse binary firmware files (.bin), designed for LLM consumption via CLI or MCP server.
 
-Primarily targets Intel CSME/UEFI BIOS dumps but is designed to be extensible
-for other firmware formats.
+## Target
+
+Primarily designed for Intel CSME/UEFI BIOS dumps (tested with Alder Lake 4MB firmware).
+Also works with generic binary files for entropy and string analysis.
 
 ## Quick Start
 
-```bash
-# Show help
-python bin_tool.py --help
-
-# Analyze a firmware binary (prints JSON to stdout)
-python bin_tool.py analyze firmware.bin
-
-# Write analysis to a file
-python bin_tool.py analyze firmware.bin -o output/analysis.json
-
-# Hex dump the first 256 bytes
-python bin_tool.py hexdump firmware.bin --length 256
-
-# Extract printable strings (minimum 6 chars)
-python bin_tool.py strings firmware.bin --min-length 6
-```
-
-## Subcommands
-
-| Command    | Description                              |
-|------------|------------------------------------------|
-| `analyze`  | Full analysis: hashes, entropy, strings, structure |
-| `hexdump`  | Formatted hex dump with offset/length    |
-| `strings`  | Extract printable ASCII strings          |
-
-## Project Structure
-
-```
-bin_tool.py          # CLI entry point
-parsers/             # Format-specific parsers (CPD, entropy, strings)
-output/              # Analysis output directory
-tests/               # Unit tests
-pyproject.toml       # Project metadata
-```
-
-## Installation
+### CLI
 
 ```bash
-pip install -e .
-# or with MCP server support:
+# Full analysis (JSON to stdout)
+python bin_tool.py analyze ~/bios_dump.bin
+
+# Save to file
+python bin_tool.py analyze ~/bios_dump.bin --out output/analysis.json
+
+# Hex dump a region
+python bin_tool.py hexdump ~/bios_dump.bin 0x3000 256
+
+# Extract strings
+python bin_tool.py strings ~/bios_dump.bin --min-length 6
+```
+
+### MCP Server
+
+```bash
+# Install MCP dependency
 pip install -e ".[mcp]"
+
+# Start the server
+python mcp_server.py
 ```
 
-## Python Version
+## MCP Tools
 
-Requires Python 3.10+. Uses only the standard library for the CLI.
+| Tool | Description |
+|------|-------------|
+| `analyze` | Full analysis — file info, partitions, entropy, strings |
+| `hex_dump` | Hex dump of any region |
+| `extract_strings` | Extract ASCII strings with optional region filter |
+| `get_entropy` | Shannon entropy analysis for region detection |
+| `list_partitions` | List all detected CPD partitions |
+| `find_signature` | Search for known firmware signatures |
+
+## Output Structure
+
+Full analysis produces JSON with:
+- `file_info`: size, hashes, magic bytes, detected type, signatures
+- `partitions`: CPD entries with offsets, sizes, types
+- `entropy`: per-block entropy with classification (empty/low/medium/high/very_high)
+- `strings`: ASCII strings grouped by proximity region
+- `structure_tree`: hierarchical view of partitions
+
+## Architecture
+
+```
+bin_tool.py          ← CLI entry point, orchestration
+mcp_server.py        ← MCP server wrapping bin_tool functions
+parsers/
+  cpd.py             ← Intel CSE Partition Directory parser
+  entropy.py         ← Shannon entropy analysis
+  strings_ext.py     ← ASCII string extraction
+  manifest.py        ← CSE manifest parser
+```
+
+No external dependencies for CLI. MCP server requires `mcp` package.
