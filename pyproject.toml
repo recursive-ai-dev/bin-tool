@@ -1,0 +1,12 @@
+[project]
+name = "bin-tool"
+version = "0.1.0"
+description = "Analyze and parse binary firmware files for LLM consumption"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.0.0"]
+
+[project.scripts]
+bin-tool = "bin_tool:main"
