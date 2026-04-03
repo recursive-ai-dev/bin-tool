@@ -202,8 +202,9 @@ def cmd_hexdump(args: argparse.Namespace) -> None:
     offset = int(args.offset, 0)
     length = int(args.length, 0)
 
-    # Clamp length to available data
-    length = min(length, len(data) - offset)
+    if offset < 0 or offset >= len(data):
+        print(json.dumps({"error": f"Offset {offset} out of range (file size: {len(data)})"}), file=sys.stderr)
+        sys.exit(1)
     data = data[offset:offset + length]
 
     for i in range(0, len(data), 16):
