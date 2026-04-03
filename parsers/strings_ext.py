@@ -27,7 +27,7 @@ def extract_strings(data: bytes, min_length: int = 4) -> dict:
     }
 
     for match in matches:
-        s = match.group().decode("ascii", errors="replace")
+        s = match.group().decode("ascii")
         # Skip strings that are all the same character (padding artifacts)
         if len(set(s)) <= 1 and len(s) >= min_length:
             continue

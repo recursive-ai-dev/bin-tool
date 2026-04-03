@@ -53,6 +53,26 @@ def test_analyze_entropy_empty_data():
     assert result["blocks"] == []
 
 
+def test_very_high_entropy_regions():
+    """Data with high entropy regions should be reported."""
+    import random
+    random.seed(42)
+    high_entropy_data = bytes(random.randint(0, 255) for _ in range(4096))
+    data = high_entropy_data + b"\x00" * 4096
+    result = analyze_entropy(data, block_size=4096)
+    assert len(result["summary"]["very_high_entropy_regions"]) == 1
+    assert result["blocks"][0]["classification"] == "very_high"
+    assert result["blocks"][1]["classification"] == "empty"
+
+
+def test_analyze_entropy_partial_block():
+    """Data not aligned to block_size should handle partial last block."""
+    data = b"\xff" * 4096 + bytes(range(256)) * 4  # 4096 + 1024 = 5120 bytes
+    result = analyze_entropy(data, block_size=4096)
+    assert len(result["blocks"]) == 2  # 4096 + 904 byte partial
+    assert result["blocks"][0]["classification"] == "empty"
+
+
 if __name__ == "__main__":
     test_shannon_entropy_uniform()
     test_shannon_entropy_zeros()
@@ -61,4 +81,6 @@ if __name__ == "__main__":
     test_analyze_entropy_ff_padding()
     test_analyze_entropy_mixed()
     test_analyze_entropy_empty_data()
+    test_very_high_entropy_regions()
+    test_analyze_entropy_partial_block()
     print("All entropy tests passed")

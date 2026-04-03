@@ -36,9 +36,9 @@ def test_extract_groups_by_proximity():
     """Strings within 256 bytes should be in same region."""
     data = b"Hello" + b"\x00" * 100 + b"World" + b"\x00" * 500 + b"FarAway"
     result = extract_strings(data, min_length=4)
-    # Hello and World should be in one region (100 bytes apart < 256)
-    # FarAway is 500 bytes after World, should be separate region
-    assert len(result["by_region"]) >= 1
+    # Hello and World are 100 bytes apart (< 256) → region 1
+    # FarAway is 500 bytes after World → region 2
+    assert len(result["by_region"]) == 2
 
 
 def test_extract_respects_min_length():
@@ -65,6 +65,13 @@ def test_extract_single_char_strings():
     assert "ABCD" in result["by_region"][0]["strings"]
 
 
+def test_extract_min_length_boundary():
+    """String exactly at min_length should be included, one shorter excluded."""
+    data = b"ABCD\x00ABC\x00ABCD"
+    result = extract_strings(data, min_length=4)
+    assert result["total_count"] == 2  # Two "ABCD", one "ABC" excluded
+
+
 if __name__ == "__main__":
     test_extract_strings_basic()
     test_extract_strings_empty()
@@ -73,4 +80,5 @@ if __name__ == "__main__":
     test_extract_respects_min_length()
     test_extract_empty_data()
     test_extract_single_char_strings()
+    test_extract_min_length_boundary()
     print("All string extraction tests passed")

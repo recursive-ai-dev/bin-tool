@@ -41,7 +41,7 @@ def analyze_entropy(data: bytes, block_size: int = 4096) -> dict:
     """Analyze entropy of binary data in blocks."""
     if not data:
         return {"block_size": block_size, "blocks": [], "summary": {
-            "avg_entropy": 0.0, "empty_pct": 100.0, "high_entropy_regions": []
+            "avg_entropy": 0.0, "empty_pct": 100.0, "very_high_entropy_regions": []
         }}
 
     blocks = []
@@ -62,7 +62,7 @@ def analyze_entropy(data: bytes, block_size: int = 4096) -> dict:
     empty_count = sum(1 for e in entropies if e == 0.0)
     empty_pct = (empty_count / len(entropies)) * 100 if entropies else 100.0
 
-    high_entropy_regions = []
+    very_high_entropy_regions = []
     region_start = None
     for block in blocks:
         if block["entropy"] >= 7.0:
@@ -70,10 +70,10 @@ def analyze_entropy(data: bytes, block_size: int = 4096) -> dict:
                 region_start = block["offset"]
         else:
             if region_start is not None:
-                high_entropy_regions.append(f"0x{region_start:X}-0x{block['offset']:X}")
+                very_high_entropy_regions.append(f"0x{region_start:X}-0x{block['offset']:X}")
                 region_start = None
     if region_start is not None:
-        high_entropy_regions.append(f"0x{region_start:X}-0x{len(data):X}")
+        very_high_entropy_regions.append(f"0x{region_start:X}-0x{len(data):X}")
 
     return {
         "block_size": block_size,
@@ -81,6 +81,6 @@ def analyze_entropy(data: bytes, block_size: int = 4096) -> dict:
         "summary": {
             "avg_entropy": round(avg_entropy, 4),
             "empty_pct": round(empty_pct, 2),
-            "high_entropy_regions": high_entropy_regions,
+            "very_high_entropy_regions": very_high_entropy_regions,
         },
     }
