@@ -4,6 +4,13 @@ import struct
 
 CPD_SIGNATURE = b"$CPD"
 
+CPD_ENTRY_TYPES = {
+    0: "raw_data",
+    1: "compressed_data",
+    2: "manifest",
+    3: "metadata",
+}
+
 
 def parse_cpd(data: bytes) -> list[dict]:
     """Parse all CPD structures in the binary data.
@@ -55,29 +62,41 @@ def parse_cpd(data: bytes) -> list[dict]:
 
             abs_offset = pos + raw_offset
 
-            type_map = {
-                0: "raw_data",
-                1: "compressed_data",
-                2: "manifest",
-                3: "metadata",
-            }
-
-            partitions.append({
-                "name": name,
-                "offset": abs_offset,
-                "offset_hex": f"0x{abs_offset:X}",
-                "size": size,
-                "size_hex": f"0x{size:X}",
-                "type": type_map.get(entry_type, f"unknown_{entry_type}"),
-                "flags": entry[15],
-                "metadata": {
-                    "cpd_base": pos,
-                    "cpd_base_hex": f"0x{pos:X}",
-                    "raw_offset": raw_offset,
-                    "raw_offset_hex": f"0x{raw_offset:X}",
-                    "entry_type": entry_type,
-                },
-            })
+            if abs_offset >= len(data):
+                partitions.append({
+                    "name": name,
+                    "offset": abs_offset,
+                    "offset_hex": f"0x{abs_offset:X}",
+                    "size": size,
+                    "size_hex": f"0x{size:X}",
+                    "type": "invalid_offset",
+                    "flags": entry[15],
+                    "metadata": {
+                        "cpd_base": pos,
+                        "cpd_base_hex": f"0x{pos:X}",
+                        "raw_offset": raw_offset,
+                        "raw_offset_hex": f"0x{raw_offset:X}",
+                        "entry_type": entry_type,
+                        "warning": "offset beyond file bounds",
+                    },
+                })
+            else:
+                partitions.append({
+                    "name": name,
+                    "offset": abs_offset,
+                    "offset_hex": f"0x{abs_offset:X}",
+                    "size": size,
+                    "size_hex": f"0x{size:X}",
+                    "type": CPD_ENTRY_TYPES.get(entry_type, f"unknown_{entry_type}"),
+                    "flags": entry[15],
+                    "metadata": {
+                        "cpd_base": pos,
+                        "cpd_base_hex": f"0x{pos:X}",
+                        "raw_offset": raw_offset,
+                        "raw_offset_hex": f"0x{raw_offset:X}",
+                        "entry_type": entry_type,
+                    },
+                })
 
         search_offset = pos + 1
 
